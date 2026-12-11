@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111914">
+<title>ساحة المعركة | Battlefield</title>
+<style>
+:root{--gold:#d6b46b;--panel:#101914dd;--line:#75816d;--red:#d84a3e;--green:#7db56b}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111914;color:#f2f0e8;font-family:system-ui,Arial;touch-action:none}
+#game{display:block;width:100vw;height:100dvh;background:#28352b}
+#hud{position:fixed;inset:env(safe-area-inset-top) 0 auto 0;display:flex;justify-content:space-between;align-items:flex-start;padding:9px 12px;pointer-events:none;gap:8px}
+.panel{background:var(--panel);border:1px solid #78816c88;border-radius:10px;padding:7px 10px;backdrop-filter:blur(5px);box-shadow:0 3px 12px #0006}
+.stats{min-width:138px;font-size:12px;line-height:1.5}.statline{display:flex;justify-content:space-between;gap:12px}.bar{height:7px;background:#343c34;border-radius:8px;overflow:hidden;margin-top:3px}.fill{height:100%;width:100%;background:var(--green);transition:width .15s}.xp{background:#d7b24d}
+#rightHud{text-align:left;font-size:12px;min-width:110px}
+#controls{position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom)) 0;height:150px;pointer-events:none}
+#stickZone{position:absolute;left:18px;bottom:8px;width:132px;height:132px;border:2px solid #c4cbb077;border-radius:50%;background:#121a1688;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:#c9c5a8bb;border:2px solid #f3f0d5;box-shadow:0 2px 8px #0008}
+#fire{position:absolute;right:20px;bottom:18px;width:78px;height:78px;border-radius:50%;border:2px solid #f4c9a0;background:#9d392dcc;color:white;font-size:14px;font-weight:800;pointer-events:auto;touch-action:none}
+#fire:active{background:#d84a3e}
+#mode{position:absolute;right:112px;bottom:31px;padding:10px 13px;border:1px solid #d6b46b;background:#18221ddd;color:#f5e8c5;border-radius:9px;font-weight:700;pointer-events:auto}
+#hint{position:fixed;bottom:166px;left:50%;transform:translateX(-50%);font-size:11px;color:#e4e2d5;background:#101914aa;padding:5px 9px;border-radius:8px;white-space:nowrap;pointer-events:none}
+#overlay{position:fixed;inset:0;background:#080d0bdc;display:flex;align-items:center;justify-content:center;padding:18px;z-index:5}
+.modal{width:min(470px,100%);background:linear-gradient(145deg,#253329,#111914);border:1px solid #9a895d;border-radius:16px;padding:22px;text-align:center;box-shadow:0 18px 60px #000b}
+h1{font-size:26px;margin:0 0 7px;color:#e2c27b}p{color:#d0d2c8;line-height:1.7;font-size:14px}
+button{font:inherit;cursor:pointer}.primary{background:#b18b47;color:#17170f;border:0;border-radius:10px;padding:12px 22px;font-weight:900;margin-top:10px}
+#choices{display:grid;gap:9px;margin-top:14px}.choice{background:#29382d;border:1px solid #7b896e;color:#f4f0df;border-radius:10px;padding:12px;text-align:right}
+.choice small{display:block;color:#c5c9b9;margin-top:4px}
+.hidden{display:none!important}
+#toast{position:fixed;top:75px;left:50%;transform:translateX(-50%);background:#111b15eF;border:1px solid #b69b5c;padding:8px 13px;border-radius:9px;z-index:4;font-size:13px;pointer-events:none}
+@media(orientation:portrait){#hint:after{content:" • للحصول على مساحة أفضل، أدر الهاتف أفقياً"}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="panel stats">
+  <div class="statline"><b>الصحة</b><b id="healthText">100/100</b></div><div class="bar"><div id="healthBar" class="fill"></div></div>
+  <div class="statline" style="margin-top:5px"><b>الخبرة</b><b id="xpText">0 / 30</b></div><div class="bar"><div id="xpBar" class="fill xp" style="width:0%"></div></div>
+ </div>
+ <div class="panel" id="rightHud">
+  <div>المستوى: <b id="level">1</b></div>
+  <div>القتلى: <b id="kills">0</b></div>
+  <div>الموجة: <b id="wave">1</b></div>
+  <div>السلاح: <b id="weapon">بندقية</b></div>
+ </div>
+</div>
+<div id="hint">حرّك الجندي بالعصا • التصويب تلقائي أو اضغط إطلاق</div>
+<div id="controls">
+ <div id="stickZone"><div id="stick"></div></div>
+ <button id="mode">تلقائي: يعمل</button>
+ <button id="fire">إطلاق</button>
+</div>
+<div id="toast" class="hidden"></div>
+<div id="overlay">
+ <div class="modal" id="startModal">
+  <h1>ساحة المعركة</h1>
+  <p>قاتل للبقاء، اجمع الخبرة، وطوّر عتادك. تحكّم بالعصا اليسرى، وأطلق يدوياً أو اترك الإطلاق التلقائي يتولى المهمة.</p>
+  <p>أفضل تجربة بالوضع الأفقي.</p>
+  <button class="primary" id="startBtn">ابدأ المعركة</button>
+ </div>
+ <div class="modal hidden" id="upgradeModal">
+  <h1>ترقية ميدانية</h1><p>اختر ميزة واحدة لمواصلة القتال</p><div id="choices"></div>
+ </div>
+ <div class="modal hidden" id="endModal">
+  <h1>انتهت المعركة</h1><p id="endText"></p><button class="primary" id="restartBtn">إعادة المحاولة</button>
+ </div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1,world={x:0,y:0},running=false,paused=false,last=0,spawn=0,wave=1;
+const $=id=>document.getElementById(id);
+const player={x:0,y:0,r:13,hp:100,maxHp:100,speed:190,damage:24,fireRate:.34,bulletSpeed:570,range:520,level:1,xp:0,nextXp:30,kills:0,weapon:'بندقية',multi:1,armor:0};
+let enemies=[],bullets=[],enemyBullets=[],particles=[],drops=[],joy={x:0,y:0},manual=false,manualHeld=false,fireClock=0,shake=0;
+const rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);if(!player.x){player.x=W/2;player.y=H/2}}
+addEventListener('resize',resize);resize();
+function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.add('hidden'),1500)}
+function start(){Object.assign(player,{x:W/2,y:H/2,hp:100,maxHp:100,speed:190,damage:24,fireRate:.34,bulletSpeed:570,range:520,level:1,xp:0,nextXp:30,kills:0,weapon:'بندقية',multi:1,armor:0});enemies=[];bullets=[];enemyBullets=[];particles=[];drops=[];spawn=0;wave=1;running=true;paused=false;$('overlay').classList.add('hidden');$('startModal').classList.remove('hidden');$('upgradeModal').classList.add('hidden');$('endModal').classList.add('hidden');last=performance.now();requestAnimationFrame(loop)}
+$('startBtn').onclick=start;$('restartBtn').onclick=start;
+$('mode').onclick=()=>{manual=!manual;$('mode').textContent=manual?'تلقائي: متوقف':'تلقائي: يعمل';toast(manual?'الإطلاق اليدوي فقط':'الإطلاق التلقائي يعمل')};
+$('fire').addEventListener('pointerdown',e=>{e.preventDefault();manualHeld=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>$('fire').addEventListener(ev,()=>manualHeld=false));
+const zone=$('stickZone'),knob=$('stick');let joyId=null;
+function setJoy(e){let r=zone.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,m=Math.hypot(dx,dy),max=42;if(m>max){dx=dx/m*max;dy=dy/m*max}joy.x=dx/max;joy.y=dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`}
+zone.addEventListener('pointerdown',e=>{joyId=e.pointerId;zone.setPointerCapture(joyId);setJoy(e)});
+zone.addEventListener('pointermove',e=>{if(e.pointerId===joyId)setJoy(e)});
+function releaseJoy(){joyId=null;joy.x=joy.y=0;knob.style.transform='translate(0,0)'}
+zone.addEventListener('pointerup',releaseJoy);zone.addEventListener('pointercancel',releaseJoy);
+function nearest(){let best=null,bd=Infinity;for(const e of enemies){let d=dist(player,e);if(d<bd&&d<player.range){best=e;bd=d}}return best}
+function shoot(){let target=nearest();if(!target)return;let a=Math.atan2(target.y-player.y,target.x-player.x);for(let i=0;i<player.multi;i++){let aa=a+(i-(player.multi-1)/2)*.13;bullets.push({x:player.x+Math.cos(aa)*15,y:player.y+Math.sin(aa)*15,vx:Math.cos(aa)*player.bulletSpeed,vy:Math.sin(aa)*player.bulletSpeed,life:player.range/player.bulletSpeed,damage:player.damage})}particles.push({x:player.x,y:player.y,life:.07,max:.07,flash:true})}
+function spawnEnemy(){let side=Math.floor(Math.random()*4),x=side===0?-25:side===1?W+25:rand(0,W),y=side===2?-25:side===3?H+25:rand(0,H);let tank=Math.random()<Math.min(.12+wave*.012,.32);enemies.push({x,y,r:tank?22:12,hp:tank?150+wave*18:45+wave*5,maxHp:tank?150+wave*18:45+wave*5,speed:tank?35+wave*1.2:65+wave*2,damage:tank?18:9,tank,shot:rand(1,3),cool:rand(1,2)})}
+function burst(x,y,color,n=7){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(35,150);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.2,.55),max:.55,color})}}
+function addXP(n){player.xp+=n;if(player.xp>=player.nextXp){player.xp-=player.nextXp;player.level++;player.nextXp=Math.floor(player.nextXp*1.35+8);upgrade()}}
+const upgrades=[
+ ['ضرر أعلى','زيادة ضرر الطلقات بنسبة 25%',()=>player.damage*=1.25],
+ ['إطلاق أسرع','زيادة سرعة الإطلاق بنسبة 20%',()=>player.fireRate*=.8],
+ ['سترة واقية','زيادة الصحة القصوى واستعادة 25 صحة',()=>{player.maxHp+=20;player.hp=Math.min(player.maxHp,player.hp+25);player.armor+=2}],
+ ['حركة أسرع','زيادة سرعة الحركة بنسبة 12%',()=>player.speed*=1.12],
+ ['رصاص إضافي','إطلاق مقذوف إضافي في كل دفعة',()=>player.multi=Math.min(5,player.multi+1)],
+ ['ذخيرة خارقة','زيادة سرعة الرصاصة ومدى الاشتباك',()=>{player.bulletSpeed*=1.18;player.range+=70}],
+ ['قاذف صاروخي','تحويل السلاح إلى قاذف قوي ضد الآليات',()=>{player.weapon='قاذف صاروخي';player.damage*=1.65;player.fireRate*=1.18}]
+];
+function upgrade(){paused=true;$('overlay').classList.remove('hidden');$('startModal').classList.add('hidden');$('upgradeModal').classList.remove('hidden');let opts=[...upgrades].sort(()=>Math.random()-.5).slice(0,3);$('choices').innerHTML='';opts.forEach(o=>{let b=document.createElement('button');b.className='choice';b.innerHTML='<b>'+o[0]+'</b><small>'+o[1]+'</small>';b.onclick=()=>{o[2]();paused=false;$('overlay').classList.add('hidden');toast('تم اعتماد الترقية');last=performance.now();requestAnimationFrame(loop)};$('choices').appendChild(b)})}
+function damagePlayer(n){player.hp-=Math.max(1,n-player.armor);shake=5;if(player.hp<=0){player.hp=0;running=false;$('overlay').classList.remove('hidden');$('startModal').classList.add('hidden');$('upgradeModal').classList.add('hidden');$('endModal').classList.remove('hidden');$('endText').textContent=`تمكنت من القضاء على ${player.kills} عدواً والوصول إلى المستوى ${player.level}.`;}}
+function update(dt){
+ let len=Math.hypot(joy.x,joy.y)||1;player.x+=joy.x/len*player.speed*dt*(Math.hypot(joy.x,joy.y)>0?Math.min(1,Math.hypot(joy.x,joy.y)):0);player.y+=joy.y/len*player.speed*dt*(Math.hypot(joy.x,joy.y)>0?Math.min(1,Math.hypot(joy.x,joy.y)):0);
+ player.x=Math.max(22,Math.min(W-22,player.x));player.y=Math.max(22,Math.min(H-22,player.y));
+ spawn-=dt;if(spawn<=0){for(let i=0;i<1+Math.floor(wave/4);i++)spawnEnemy();spawn=Math.max(.42,1.55-wave*.07)}
+ if(player.kills>=wave*14){wave++;toast('بدأت الموجة '+wave)}
+ fireClock-=dt;if((!manual||manualHeld)&&fireClock<=0){shoot();fireClock=player.fireRate}
+ for(let e of enemies){let a=Math.atan2(player.y-e.y,player.x-e.x),d=dist(player,e);if(d>e.r+player.r+2){e.x+=Math.cos(a)*e.speed*dt;e.y+=Math.sin(a)*e.speed*dt}else{damagePlayer(e.damage*dt*1.2)}
+ if(e.tank){e.cool-=dt;if(e.cool<=0&&d<430){enemyBullets.push({x:e.x,y:e.y,vx:Math.cos(a)*230,vy:Math.sin(a)*230,life:2,damage:12});e.cool=2.2}}}
+ for(let b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(let e of enemies){if(e.hp>0&&Math.hypot(b.x-e.x,b.y-e.y)<e.r+4){e.hp-=b.damage;b.life=0;burst(b.x,b.y,'#e9d59a',3);if(e.hp<=0){player.kills++;addXP(e.tank?18:8);if(Math.random()<.13)drops.push({x:e.x,y:e.y});burst(e.x,e.y,e.tank?'#c36b3c':'#b4a77b',e.tank?16:8)}break}}}
+ for(let b of enemyBullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(Math.hypot(b.x-player.x,b.y-player.y)<player.r+5){b.life=0;damagePlayer(b.damage)}}
+ for(let d of drops){if(Math.hypot(d.x-player.x,d.y-player.y)<24){d.got=true;player.hp=Math.min(player.maxHp,player.hp+15);toast('+15 صحة')}}drops=drops.filter(d=>!d.got);
+ bullets=bullets.filter(b=>b.life>0);enemyBullets=enemyBullets.filter(b=>b.life>0);enemies=enemies.filter(e=>e.hp>0);
+ for(let p of particles){p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);
+ updateHUD();
+}
+function updateHUD(){$('healthText').textContent=Math.ceil(player.hp)+'/'+player.maxHp;$('healthBar').style.width=(player.hp/player.maxHp*100)+'%';$('xpText').textContent=player.xp+' / '+player.nextXp;$('xpBar').style.width=(player.xp/player.nextXp*100)+'%';$('level').textContent=player.level;$('kills').textContent=player.kills;$('wave').textContent=wave;$('weapon').textContent=player.weapon}
+function draw(){
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#29372d';ctx.fillRect(0,0,W,H);
+ // terrain grid and worn tracks
+ ctx.strokeStyle='#52614d55';ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ for(let i=0;i<28;i++){let x=(i*137+43)%W,y=(i*83+17)%H;ctx.fillStyle=i%2?'#68705455':'#171f1a55';ctx.beginPath();ctx.ellipse(x,y,randStatic(5,14),randStatic(2,6),i,0,Math.PI*2);ctx.fill()}
+ // scattered sandbag / debris
+ for(let i=0;i<8;i++){let x=(i*191+90)%W,y=(i*127+75)%H;ctx.fillStyle='#6d684c';ctx.fillRect(x,y,25,7);ctx.fillStyle='#92845d';ctx.fillRect(x+2,y+1,20,3)}
+ // bullets
+ for(let b of bullets){ctx.fillStyle='#ffe7a0';ctx.beginPath();ctx.arc(b.x,b.y,3,0,7);ctx.fill()}
+ for(let b of enemyBullets){ctx.fillStyle='#f0784d';ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill()}
+ // drops
+ for(let d of drops){ctx.fillStyle='#7fca76';ctx.fillRect(d.x-7,d.y-7,14,14);ctx.fillStyle='#172516';ctx.fillRect(d.x-1,d.y-5,2,10);ctx.fillRect(d.x-5,d.y-1,10,2)}
+ for(let e of enemies){ctx.save();ctx.translate(e.x,e.y);let a=Math.atan2(player.y-e.y,player.x-e.x);ctx.rotate(a);if(e.tank){ctx.fillStyle='#394c38';ctx.fillRect(-20,-14,40,28);ctx.fillStyle='#73805a';ctx.fillRect(-11,-9,23,18);ctx.fillStyle='#202a20';ctx.fillRect(-3,-4,27,8);ctx.fillStyle='#111';ctx.fillRect(-17,-17,7,34);ctx.fillRect(10,-17,7,34)}else{ctx.fillStyle='#1b281e';ctx.beginPath();ctx.arc(0,0,12,0,7);ctx.fill();ctx.fillStyle='#9a9b79';ctx.fillRect(-5,-7,12,14);ctx.fillStyle='#242b20';ctx.fillRect(3,-3,16,6)}
+ ctx.restore();ctx.fillStyle='#161b16';ctx.fillRect(e.x-e.r,e.y-e.r-9,e.r*2,3);ctx.fillStyle='#c84d3d';ctx.fillRect(e.x-e.r,e.y-e.r-9,e.r*2*Math.max(0,e.hp/e.maxHp),3)}
+ // player shadow and soldier
+ ctx.save();ctx.translate(player.x,player.y);let target=nearest();if(target)ctx.rotate(Math.atan2(target.y-player.y,target.x-player.x));ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,8,16,10,0,0,7);ctx.fill();ctx.fillStyle='#344b36';ctx.beginPath();ctx.arc(0,0,13,0,7);ctx.fill();ctx.fillStyle='#9b9c78';ctx.fillRect(-7,-8,14,15);ctx.fillStyle='#263125';ctx.fillRect(3,-4,18,8);ctx.fillStyle='#c8b77e';ctx.beginPath();ctx.arc(-1,-2,4,0,7);ctx.fill();ctx.restore();
+ for(let p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color||'#fff1bb';ctx.beginPath();ctx.arc(p.x,p.y,p.flash?8:2.5,0,7);ctx.fill()}ctx.globalAlpha=1;
+}
+function randStatic(a,b){return a+(b-a)*.5}
+function loop(t){if(!running||paused)return;let dt=Math.min((t-last)/1000,.035);last=t;update(dt);draw();requestAnimationFrame(loop)}
+// keep canvas responsive to touch; prevent page gestures
+document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+})();
+</script>
+</body></html> 
